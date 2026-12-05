@@ -1,1 +1,391 @@
 # sistema-de-mercado-
+
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Mercado - PDV</title>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+  background: #eef1f5;
+  color: #222;
+}
+
+header {
+  background: #126b45;
+  color: white;
+  padding: 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+main {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr;
+  gap: 20px;
+  padding: 20px;
+}
+
+section {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px #0001;
+}
+
+h2 { margin-top: 0; }
+
+input, button {
+  padding: 12px;
+  border-radius: 7px;
+  border: 1px solid #ccc;
+  font-size: 15px;
+}
+
+input { width: 100%; margin-bottom: 10px; }
+
+button {
+  cursor: pointer;
+  border: none;
+  background: #168653;
+  color: white;
+}
+
+button:hover { opacity: .85; }
+
+.produtos {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.produto {
+  border: 1px solid #ddd;
+  padding: 12px;
+  border-radius: 9px;
+}
+
+.produto button {
+  width: 100%;
+  margin-top: 8px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 15px;
+}
+
+td, th {
+  padding: 10px 5px;
+  border-bottom: 1px solid #ddd;
+  text-align: left;
+}
+
+.total {
+  font-size: 25px;
+  color: #126b45;
+  font-weight: bold;
+  margin: 20px 0;
+}
+
+.finalizar {
+  width: 100%;
+  background: #126b45;
+  font-size: 18px;
+}
+
+.remover {
+  background: #d94343;
+  padding: 6px;
+}
+
+@media(max-width: 700px) {
+  main { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h2>🛒 MINI MERCADO</h2>
+  <strong>CAIXA 01</strong>
+</header>
+
+<main>
+
+<section>
+  <h2>📦 Produtos</h2>
+
+  <input id="busca" placeholder="Digite o nome ou código..."
+  oninput="filtrar()">
+
+  <div class="produtos" id="produtos"></div>
+
+  <h3>Cadastrar produto</h3>
+  <input id="nome" placeholder="Nome do produto">
+  <input id="preco" type="number" placeholder="Preço (R$)" step="0.01">
+  <input id="codigo" placeholder="Código do produto">
+
+  <button onclick="cadastrar()">Cadastrar produto</button>
+</section>
+
+<section>
+  <h2>🧾 Caixa registradora</h2>
+
+  <input id="codigoCompra" placeholder="Código de barras / produto"
+  onkeydown="if(event.key==='Enter') adicionarCodigo()">
+
+  <button onclick="adicionarCodigo()">Adicionar código</button>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Produto</th>
+        <th>Qtd.</th>
+        <th>Preço</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="carrinho"></tbody>
+  </table>
+
+  <div class="total">
+    TOTAL: R$ <span id="total">0.00</span>
+  </div>
+
+  <h3>💵 Pagamento</h3>
+  <input id="dinheiro" type="number"
+  placeholder="Valor recebido (R$)" step="0.01"
+  oninput="calcularTroco()">
+
+  <p>Troco: <strong>R$ <span id="troco">0.00</span></strong></p>
+
+  <button class="finalizar" onclick="finalizar()">
+    FINALIZAR COMPRA
+  </button>
+
+  <button onclick="limpar()" style="margin-top:10px;background:#777;width:100%">
+    CANCELAR COMPRA
+  </button>
+</section>
+
+</main>
+
+<script>
+let produtos = [
+ {nome:"Arroz 5kg", preco:25.90, codigo:"1001"},
+ {nome:"Feijão 1kg", preco:8.50, codigo:"1002"},
+ {nome:"Leite 1L", preco:5.20, codigo:"1003"},
+ {nome:"Óleo 900ml", preco:7.90, codigo:"1004"},
+ {nome:"Açúcar 1kg", preco:4.50, codigo:"1005"},
+ {nome:"Macarrão", preco:4.99, codigo:"1006"},
+ {nome:"Refrigerante", preco:8.00, codigo:"1007"},
+ {nome:"Chocolate", preco:6.50, codigo:"1008"}
+];
+
+let carrinho = [];
+
+function moeda(valor) {
+ return valor.toFixed(2).replace(".", ",");
+}
+
+function mostrarProdutos(lista = produtos) {
+ let area = document.getElementById("produtos");
+ area.innerHTML = "";
+
+ lista.forEach(p => {
+  let div = document.createElement("div");
+  div.className = "produto";
+
+  let nome = document.createElement("strong");
+  nome.textContent = p.nome;
+
+  let preco = document.createElement("p");
+  preco.textContent = "R$ " + moeda(p.preco);
+
+  let botao = document.createElement("button");
+  botao.textContent = "Adicionar +";
+  botao.onclick = () => adicionar(p.codigo);
+
+  div.append(nome, preco, botao);
+  area.appendChild(div);
+ });
+}
+
+function filtrar() {
+ let termo = document.getElementById("busca").value.toLowerCase();
+
+ mostrarProdutos(produtos.filter(p =>
+  p.nome.toLowerCase().includes(termo) ||
+  p.codigo.includes(termo)
+ ));
+}
+
+function cadastrar() {
+ let nome = document.getElementById("nome").value.trim();
+ let preco = Number(document.getElementById("preco").value);
+ let codigo = document.getElementById("codigo").value.trim();
+
+ if (!nome || !codigo || !Number.isFinite(preco) || preco <= 0) {
+  alert("Preencha todos os campos corretamente!");
+  return;
+ }
+
+ if (produtos.some(p => p.codigo === codigo)) {
+  alert("Esse código já existe!");
+  return;
+ }
+
+ produtos.push({nome, preco, codigo});
+
+ document.getElementById("nome").value = "";
+ document.getElementById("preco").value = "";
+ document.getElementById("codigo").value = "";
+
+ mostrarProdutos();
+ alert("Produto cadastrado!");
+}
+
+function adicionar(codigo) {
+ let p = produtos.find(x => x.codigo === codigo);
+
+ if (!p) {
+  alert("Produto não encontrado!");
+  return;
+ }
+
+ let item = carrinho.find(x => x.codigo === codigo);
+
+ if (item) {
+  item.quantidade++;
+ } else {
+  carrinho.push({...p, quantidade:1});
+ }
+
+ atualizar();
+}
+
+function adicionarCodigo() {
+ let codigo = document.getElementById("codigoCompra").value.trim();
+
+ if (!codigo) return;
+
+ adicionar(codigo);
+ document.getElementById("codigoCompra").value = "";
+}
+
+function atualizar() {
+ let area = document.getElementById("carrinho");
+ area.innerHTML = "";
+
+ carrinho.forEach((p, i) => {
+  let linha = document.createElement("tr");
+
+  let nome = document.createElement("td");
+  nome.textContent = p.nome;
+
+  let quantidade = document.createElement("td");
+  quantidade.textContent = p.quantidade;
+
+  let preco = document.createElement("td");
+  preco.textContent = "R$ " + moeda(p.preco * p.quantidade);
+
+  let acao = document.createElement("td");
+  let botao = document.createElement("button");
+  botao.className = "remover";
+  botao.textContent = "X";
+  botao.onclick = () => {
+   carrinho.splice(i, 1);
+   atualizar();
+  };
+
+  acao.appendChild(botao);
+  linha.append(nome, quantidade, preco, acao);
+  area.appendChild(linha);
+ });
+
+ let total = carrinho.reduce((s,p) => s + p.preco*p.quantidade, 0);
+
+ document.getElementById("total").textContent = moeda(total);
+ calcularTroco();
+}
+
+function calcularTroco() {
+ let total = carrinho.reduce((s,p) => s + p.preco*p.quantidade, 0);
+ let recebido = Number(document.getElementById("dinheiro").value);
+ let troco = recebido - total;
+
+ document.getElementById("troco").textContent =
+  moeda(Math.max(0, troco));
+}
+
+function finalizar() {
+ if (carrinho.length === 0) {
+  alert("O carrinho está vazio!");
+  return;
+ }
+
+ let total = carrinho.reduce((s,p) => s+p.preco*p.quantidade, 0);
+ let recebido = Number(document.getElementById("dinheiro").value);
+
+ if (recebido < total) {
+  alert("Dinheiro insuficiente!");
+  return;
+ }
+
+ let cupom = "       MINI MERCADO\n";
+ cupom += "       CUPOM NAO FISCAL\n";
+ cupom += "--------------------------\n";
+
+ carrinho.forEach(p => {
+  cupom += p.nome + " x" + p.quantidade +
+  " - R$ " + moeda(p.preco*p.quantidade) + "\n";
+ });
+
+ cupom += "--------------------------\n";
+ cupom += "TOTAL: R$ " + moeda(total) + "\n";
+ cupom += "RECEBIDO: R$ " + moeda(recebido) + "\n";
+ cupom += "TROCO: R$ " + moeda(recebido-total) + "\n";
+ cupom += "Obrigado pela compra!";
+
+ let janela = window.open("", "_blank");
+
+ if (!janela) {
+  alert("Permita a abertura de janelas para imprimir o cupom.");
+  return;
+ }
+
+ janela.document.write(
+  "<pre style='font:16px monospace'>" +
+  cupom.replace(/&/g,"&amp;").replace(/</g,"&lt;") +
+  "</pre>"
+ );
+
+ janela.document.close();
+ janela.print();
+
+ carrinho = [];
+ document.getElementById("dinheiro").value = "";
+ atualizar();
+}
+
+function limpar() {
+ carrinho = [];
+ document.getElementById("dinheiro").value = "";
+ atualizar();
+}
+
+mostrarProdutos();
+</script>
+
+</body>
+</html>
